@@ -1,0 +1,99 @@
+class DrillingActivity {
+  final int? id;
+  final String date;
+  final String holeId;
+  final double? accelX;
+  final double? accelY;
+  final double? accelZ;
+  final double? gyroX;
+  final double? gyroY;
+  final double? gyroZ;
+  final String? imagePath;
+  final String status; // 'Complete' | 'Not Complete'
+  final String syncStatus; // 'draft' | 'submitted'
+  final String createdAt;
+
+  DrillingActivity({
+    this.id,
+    required this.date,
+    required this.holeId,
+    this.accelX,
+    this.accelY,
+    this.accelZ,
+    this.gyroX,
+    this.gyroY,
+    this.gyroZ,
+    this.imagePath,
+    required this.status,
+    required this.syncStatus,
+    required this.createdAt,
+  });
+
+  DrillingActivity copyWith({
+    int? id,
+    String? date,
+    String? holeId,
+    double? accelX,
+    double? accelY,
+    double? accelZ,
+    double? gyroX,
+    double? gyroY,
+    double? gyroZ,
+    String? imagePath,
+    String? status,
+    String? syncStatus,
+    String? createdAt,
+  }) {
+    return DrillingActivity(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      holeId: holeId ?? this.holeId,
+      accelX: accelX ?? this.accelX,
+      accelY: accelY ?? this.accelY,
+      accelZ: accelZ ?? this.accelZ,
+      gyroX: gyroX ?? this.gyroX,
+      gyroY: gyroY ?? this.gyroY,
+      gyroZ: gyroZ ?? this.gyroZ,
+      imagePath: imagePath ?? this.imagePath,
+      status: status ?? this.status,
+      syncStatus: syncStatus ?? this.syncStatus,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'date': date,
+      'hole_id': holeId,
+      'accel_x': accelX,
+      'accel_y': accelY,
+      'accel_z': accelZ,
+      'gyro_x': gyroX,
+      'gyro_y': gyroY,
+      'gyro_z': gyroZ,
+      'image_path': imagePath,
+      'status': status,
+      'sync_status': syncStatus,
+      'created_at': createdAt,
+    };
+  }
+
+  factory DrillingActivity.fromMap(Map<String, dynamic> map) {
+    return DrillingActivity(
+      id: map['id'] as int?,
+      date: map['date'] as String,
+      holeId: map['hole_id'] as String,
+      accelX: (map['accel_x'] as num?)?.toDouble(),
+      accelY: (map['accel_y'] as num?)?.toDouble(),
+      accelZ: (map['accel_z'] as num?)?.toDouble(),
+      gyroX: (map['gyro_x'] as num?)?.toDouble(),
+      gyroY: (map['gyro_y'] as num?)?.toDouble(),
+      gyroZ: (map['gyro_z'] as num?)?.toDouble(),
+      imagePath: map['image_path'] as String?,
+      status: map['status'] as String,
+      syncStatus: map['sync_status'] as String,
+      createdAt: map['created_at'] as String,
+    );
+  }
+}
