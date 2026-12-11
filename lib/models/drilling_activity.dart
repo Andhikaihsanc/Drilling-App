@@ -12,6 +12,8 @@ class DrillingActivity {
   final String status; // 'Complete' | 'Not Complete'
   final String syncStatus; // 'draft' | 'submitted'
   final String createdAt;
+  final String? submittedAt;
+  final String? notes;
 
   DrillingActivity({
     this.id,
@@ -27,6 +29,8 @@ class DrillingActivity {
     required this.status,
     required this.syncStatus,
     required this.createdAt,
+    this.submittedAt,
+    this.notes,
   });
 
   DrillingActivity copyWith({
@@ -43,6 +47,8 @@ class DrillingActivity {
     String? status,
     String? syncStatus,
     String? createdAt,
+    String? submittedAt,
+    String? notes,
   }) {
     return DrillingActivity(
       id: id ?? this.id,
@@ -58,6 +64,8 @@ class DrillingActivity {
       status: status ?? this.status,
       syncStatus: syncStatus ?? this.syncStatus,
       createdAt: createdAt ?? this.createdAt,
+      submittedAt: submittedAt ?? this.submittedAt,
+      notes: notes ?? this.notes,
     );
   }
 
@@ -76,6 +84,8 @@ class DrillingActivity {
       'status': status,
       'sync_status': syncStatus,
       'created_at': createdAt,
+      'submitted_at': submittedAt,
+      'notes': notes,
     };
   }
 
@@ -94,6 +104,8 @@ class DrillingActivity {
       status: map['status'] as String,
       syncStatus: map['sync_status'] as String,
       createdAt: map['created_at'] as String,
+      submittedAt: map['submitted_at'] as String?,
+      notes: map['notes'] as String?,
     );
   }
 }

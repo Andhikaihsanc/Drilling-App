@@ -1,19 +1,20 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../models/drilling_activity.dart';
+import '../app_theme.dart';
 import '../providers/drilling_provider.dart';
+import '../widgets/full_screen_image_viewer.dart';
 import '../widgets/sensor_reading_box.dart';
 
 class DrillingFormScreen extends StatefulWidget {
   final DrillingActivity? initialActivity;
 
-  const DrillingFormScreen({
-    super.key,
-    this.initialActivity,
-  });
+  const DrillingFormScreen({super.key, this.initialActivity});
 
   @override
   State<DrillingFormScreen> createState() => _DrillingFormScreenState();
@@ -23,11 +24,13 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _dateController = TextEditingController();
   final _holeIdController = TextEditingController();
+  final _notesController = TextEditingController();
 
   double? _accelX, _accelY, _accelZ;
   double? _gyroX, _gyroY, _gyroZ;
   File? _imageFile;
   int? _imageSizeBytes;
+  String? _initialImagePath;
   String? _selectedStatus;
   bool _requireSubmitValidation = false;
 
@@ -45,6 +48,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
     if (initial != null) {
       _dateController.text = initial.date;
       _holeIdController.text = initial.holeId;
+      _notesController.text = initial.notes ?? '';
       _accelX = initial.accelX;
       _accelY = initial.accelY;
       _accelZ = initial.accelZ;
@@ -60,15 +64,57 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
         if (file.existsSync()) {
           _imageFile = file;
           _imageSizeBytes = file.lengthSync();
+          _initialImagePath = file.path;
         }
       }
     }
+
+    _dateController.addListener(_onFieldChanged);
+    _holeIdController.addListener(_onFieldChanged);
+    _notesController.addListener(_onFieldChanged);
+  }
+
+  void _onFieldChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  bool get _hasChanges {
+    final initial = widget.initialActivity;
+    if (initial == null) return true;
+
+    if (_dateController.text.trim() != initial.date.trim()) return true;
+    if (_holeIdController.text.trim() != initial.holeId.trim()) return true;
+    if (_notesController.text.trim() != (initial.notes ?? '').trim()) {
+      return true;
+    }
+    if (_accelX != initial.accelX ||
+        _accelY != initial.accelY ||
+        _accelZ != initial.accelZ) {
+      return true;
+    }
+    if (_gyroX != initial.gyroX ||
+        _gyroY != initial.gyroY ||
+        _gyroZ != initial.gyroZ) {
+      return true;
+    }
+
+    final initialStatus =
+        (initial.status == 'Complete' || initial.status == 'Not Complete')
+        ? initial.status
+        : null;
+    if (_selectedStatus != initialStatus) return true;
+
+    if ((_imageFile?.path ?? '') != (_initialImagePath ?? '')) return true;
+
+    return false;
   }
 
   @override
   void dispose() {
     _dateController.dispose();
     _holeIdController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -81,7 +127,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
       lastDate: DateTime(2100),
     );
 
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
         _dateController.text = DateFormat('dd MMMM yyyy').format(picked);
       });
@@ -91,7 +137,9 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
   Future<void> _captureAccelerometer() async {
     setState(() => _isReadingAccel = true);
     try {
-      final reading = await context.read<DrillingProvider>().readAccelerometer();
+      final reading = await context
+          .read<DrillingProvider>()
+          .readAccelerometer();
       if (!mounted) return;
       setState(() {
         _accelX = reading.x;
@@ -100,7 +148,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal membaca sensor Accelerometer: $e');
+      _showSnackBar('Failed to read Accelerometer sensor: $e');
     } finally {
       if (mounted) setState(() => _isReadingAccel = false);
     }
@@ -118,7 +166,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal membaca sensor Gyroscope: $e');
+      _showSnackBar('Failed to read Gyroscope sensor: $e');
     } finally {
       if (mounted) setState(() => _isReadingGyro = false);
     }
@@ -127,6 +175,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
   Future<void> _showImageSourceSheet() async {
     showModalBottomSheet(
       context: context,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -135,9 +184,16 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Add activity photo',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.camera_alt_outlined),
-                title: const Text('Ambil dari Kamera'),
+                title: const Text('Take from Camera'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _handlePickImage(ImageSource.camera);
@@ -145,7 +201,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Pilih dari Galeri'),
+                title: const Text('Choose from Gallery'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _handlePickImage(ImageSource.gallery);
@@ -161,25 +217,25 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
   Future<void> _handlePickImage(ImageSource source) async {
     setState(() => _isPickingImage = true);
     try {
-      final file =
-          await context.read<DrillingProvider>().captureOrPickImage(source);
+      final file = await context.read<DrillingProvider>().captureOrPickImage(
+        source,
+      );
       if (!mounted) return;
 
       if (file == null) {
-        _showSnackBar(
-          'Gambar tidak dipilih atau ukuran gagal dikompresi di bawah 100 KB.',
-        );
+        _showSnackBar('No image selected or failed to compress below 100 KB.');
         return;
       }
 
       final size = await file.length();
+      if (!mounted) return;
       setState(() {
         _imageFile = file;
         _imageSizeBytes = size;
       });
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal mengambil gambar: $e');
+      _showSnackBar('Failed to capture image: $e');
     } finally {
       if (mounted) setState(() => _isPickingImage = false);
     }
@@ -193,26 +249,64 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
     final hasAccel = _accelX != null && _accelY != null && _accelZ != null;
     if (!hasAccel) {
       _showSnackBar(
-        'Nilai Accelerometer (X, Y, Z) wajib diambil sebelum Submit.',
+        'Accelerometer values (X, Y, Z) are required before submitting.',
       );
       return false;
     }
 
     final hasGyro = _gyroX != null && _gyroY != null && _gyroZ != null;
     if (!hasGyro) {
-      _showSnackBar('Nilai Gyroscope (X, Y, Z) wajib diambil sebelum Submit.');
+      _showSnackBar(
+        'Gyroscope values (X, Y, Z) are required before submitting.',
+      );
       return false;
     }
 
     if (_imageFile == null) {
-      _showSnackBar('Foto (< 100 KB) wajib diambil sebelum Submit.');
+      _showSnackBar('A photo (< 100 KB) is required before submitting.');
       return false;
     }
 
     return true;
   }
 
+  Future<void> _confirmAndSubmit() async {
+    if (_isSaving || _isPickingImage || _isReadingAccel || _isReadingGyro) {
+      return;
+    }
+    if (!_validateAllRequiredForSubmit()) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Submit Activity'),
+          content: const Text(
+            'Are you sure you want to submit this activity? '
+            'It will be moved to the Online tab.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Submit'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    await _saveForm(syncStatus: 'submitted');
+  }
+
   Future<void> _saveForm({required String syncStatus}) async {
+    if (_isSaving || _isPickingImage || _isReadingAccel || _isReadingGyro) {
+      return;
+    }
     final isSubmit = syncStatus == 'submitted';
     if (isSubmit && !_validateAllRequiredForSubmit()) {
       return;
@@ -223,6 +317,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
       final provider = context.read<DrillingProvider>();
       final dateValue = _dateController.text.trim();
       final holeIdValue = _holeIdController.text.trim();
+      final notesValue = _notesController.text.trim();
       final statusValue = _selectedStatus ?? 'Not Complete';
 
       if (_isEditingDraft && widget.initialActivity!.id != null) {
@@ -240,6 +335,8 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
           gyroY: _gyroY,
           gyroZ: _gyroZ,
           imagePath: _imageFile?.path,
+          submittedAt: widget.initialActivity!.submittedAt,
+          notes: notesValue,
         );
       } else {
         await provider.saveActivity(
@@ -254,28 +351,35 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
           gyroY: _gyroY,
           gyroZ: _gyroZ,
           imagePath: _imageFile?.path,
+          notes: notesValue,
         );
       }
 
       if (!mounted) return;
       _showSnackBar(
         isSubmit
-            ? 'Data berhasil di-Submit ke Tab Online.'
-            : 'Draft berhasil disimpan ke Tab Offline.',
+            ? 'Data submitted to the Online tab.'
+            : 'Draft saved to the Offline tab.',
       );
-      Navigator.pop(context);
+      Navigator.pop(context, syncStatus);
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Terjadi kesalahan saat menyimpan data: $e');
+      debugPrint('Failed to save activity: $e');
+      _showSnackBar('An error occurred while saving data: $e');
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
+  String _formatTimestamp(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    return DateFormat('dd MMM yyyy, HH:mm').format(parsed.toLocal());
+  }
+
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -286,16 +390,68 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _isEditingDraft ? 'Edit Draft Aktivitas' : 'Form Aktivitas Drilling',
-        ),
+        title: Text(_isEditingDraft ? 'Edit Draft' : 'Add Activity'),
         actions: [
           TextButton.icon(
-            onPressed: _isSaving ? null : () => _saveForm(syncStatus: 'draft'),
+            onPressed:
+                (_isSaving ||
+                    _isPickingImage ||
+                    _isReadingAccel ||
+                    _isReadingGyro ||
+                    (_isEditingDraft && !_hasChanges))
+                ? null
+                : () => _saveForm(syncStatus: 'draft'),
             icon: const Icon(Icons.save_outlined),
             label: const Text('Save as Draft'),
           ),
         ],
+      ),
+      bottomNavigationBar: Material(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 648),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed:
+                        (_isSaving ||
+                            _isPickingImage ||
+                            _isReadingAccel ||
+                            _isReadingGyro)
+                        ? null
+                        : _confirmAndSubmit,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.cloud_upload_outlined),
+                    label: const Text(
+                      'Submit activity',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         child: Center(
@@ -308,19 +464,23 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const _SectionHeading(
+                      title: 'Activity information',
+                      subtitle: 'Enter the date and drilling hole ID.',
+                    ),
                     TextFormField(
                       controller: _dateController,
                       readOnly: true,
                       onTap: _pickDate,
                       decoration: const InputDecoration(
                         labelText: 'Date',
-                        hintText: 'Pilih tanggal aktivitas',
+                        hintText: 'Select activity date',
                         prefixIcon: Icon(Icons.calendar_month_outlined),
                       ),
                       validator: (value) {
                         if (!_requireSubmitValidation) return null;
                         if (value == null || value.trim().isEmpty) {
-                          return 'Tanggal wajib dipilih';
+                          return 'Date is required';
                         }
                         return null;
                       },
@@ -330,21 +490,25 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                       controller: _holeIdController,
                       decoration: const InputDecoration(
                         labelText: 'Hole ID',
-                        hintText: 'Contoh: DH-001A',
+                        hintText: 'Example: DH-001A',
                         prefixIcon: Icon(Icons.tag),
                       ),
                       validator: (value) {
                         if (!_requireSubmitValidation) return null;
                         if (value == null || value.trim().isEmpty) {
-                          return 'Hole ID wajib diisi';
+                          return 'Hole ID is required';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
+                    const _SectionHeading(
+                      title: 'Sensor readings',
+                      subtitle: 'Capture each reading from your device.',
+                    ),
                     SensorReadingBox(
                       title: 'Accelerometer',
-                      buttonLabel: 'Get Accelerometer',
+                      buttonLabel: 'Capture',
                       icon: Icons.speed_outlined,
                       x: _accelX,
                       y: _accelY,
@@ -355,7 +519,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                     const SizedBox(height: 16),
                     SensorReadingBox(
                       title: 'Gyroscope',
-                      buttonLabel: 'Get Gyroscope',
+                      buttonLabel: 'Capture',
                       icon: Icons.screen_rotation_outlined,
                       x: _gyroX,
                       y: _gyroY,
@@ -364,60 +528,93 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                       onCapture: _captureGyroscope,
                     ),
                     const SizedBox(height: 16),
+                    const _SectionHeading(
+                      title: 'Documentation',
+                      subtitle:
+                          'Attach a photo and select the activity status.',
+                    ),
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: AppTheme.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.image_outlined, size: 20),
-                              const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text(
-                                  'Foto Aktivitas (Maks. < 100 KB)',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _isPickingImage
-                                    ? null
-                                    : _showImageSourceSheet,
-                                icon: _isPickingImage
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(
-                                        Icons.add_a_photo_outlined,
-                                        size: 18,
-                                      ),
-                                label: const Text('Take a Picture'),
-                              ),
-                            ],
+                          const Text(
+                            'Activity photo',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Camera or gallery · Under 100 KB',
+                            style: TextStyle(
+                              color: AppTheme.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _isPickingImage
+                                ? null
+                                : _showImageSourceSheet,
+                            icon: _isPickingImage
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.add_a_photo_outlined),
+                            label: Text(
+                              _isPickingImage
+                                  ? 'Processing…'
+                                  : _imageFile == null
+                                  ? 'Add photo'
+                                  : 'Replace photo',
+                            ),
                           ),
                           if (_imageFile != null) ...[
                             const SizedBox(height: 12),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.file(
-                                _imageFile!,
-                                height: 180,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
+                            GestureDetector(
+                              onTap: () => showFullScreenImage(
+                                context,
+                                _imageFile!.path,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Stack(
+                                  alignment: Alignment.bottomRight,
+                                  children: [
+                                    Image.file(
+                                      _imageFile!,
+                                      height: 180,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                    ),
+                                    Container(
+                                      margin: const EdgeInsets.all(8),
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black54,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(
+                                        Icons.fullscreen,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Ukuran file: $sizeInKb KB (< 100 KB)',
+                              'File size: $sizeInKb KB (< 100 KB)',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.green.shade700,
@@ -431,7 +628,8 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       initialValue: _selectedStatus,
-                      hint: const Text('Pilih status'),
+                      isExpanded: true,
+                      hint: const Text('Select status'),
                       decoration: const InputDecoration(
                         labelText: 'Status',
                         prefixIcon: Icon(Icons.check_circle_outline),
@@ -449,7 +647,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                       validator: (value) {
                         if (!_requireSubmitValidation) return null;
                         if (value == null || value.isEmpty) {
-                          return 'Status wajib dipilih';
+                          return 'Status is required';
                         }
                         return null;
                       },
@@ -457,32 +655,41 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                         setState(() => _selectedStatus = value);
                       },
                     ),
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      onPressed: _isSaving
-                          ? null
-                          : () => _saveForm(syncStatus: 'submitted'),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      icon: _isSaving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.cloud_upload_outlined),
-                      label: const Text(
-                        'Submit',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _notesController,
+                      maxLines: 3,
+                      textInputAction: TextInputAction.newline,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (optional)',
+                        hintText: 'Add any additional details',
+                        alignLabelWithHint: true,
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.only(bottom: 48),
+                          child: Icon(Icons.notes_outlined),
                         ),
                       ),
                     ),
+                    if (_isEditingDraft &&
+                        widget.initialActivity != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Created: ${_formatTimestamp(widget.initialActivity!.createdAt)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                      if (widget.initialActivity!.submittedAt != null)
+                        Text(
+                          'Submitted: ${_formatTimestamp(widget.initialActivity!.submittedAt!)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -492,4 +699,28 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
       ),
     );
   }
+}
+
+class _SectionHeading extends StatelessWidget {
+  final String title, subtitle;
+  const _SectionHeading({required this.title, required this.subtitle});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
 }

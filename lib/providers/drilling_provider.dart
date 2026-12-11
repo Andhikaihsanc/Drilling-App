@@ -1,6 +1,8 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../models/drilling_activity.dart';
 import '../services/database_helper.dart';
 import '../services/media_service.dart';
@@ -47,7 +49,9 @@ class DrillingProvider extends ChangeNotifier {
     double? gyroY,
     double? gyroZ,
     String? imagePath,
+    String? notes,
   }) async {
+    final now = DateTime.now().toIso8601String();
     final activity = DrillingActivity(
       date: date,
       holeId: holeId,
@@ -60,7 +64,9 @@ class DrillingProvider extends ChangeNotifier {
       imagePath: imagePath,
       status: status,
       syncStatus: syncStatus,
-      createdAt: DateTime.now().toIso8601String(),
+      createdAt: now,
+      submittedAt: syncStatus == 'submitted' ? now : null,
+      notes: _normalizeNotes(notes),
     );
 
     await _dbHelper.insertActivity(activity);
@@ -81,7 +87,10 @@ class DrillingProvider extends ChangeNotifier {
     double? gyroY,
     double? gyroZ,
     String? imagePath,
+    String? submittedAt,
+    String? notes,
   }) async {
+    final now = DateTime.now().toIso8601String();
     final activity = DrillingActivity(
       id: id,
       date: date,
@@ -96,10 +105,27 @@ class DrillingProvider extends ChangeNotifier {
       status: status,
       syncStatus: syncStatus,
       createdAt: createdAt,
+      submittedAt: syncStatus == 'submitted' ? (submittedAt ?? now) : null,
+      notes: _normalizeNotes(notes),
     );
 
-    await _dbHelper.updateActivity(activity);
+    final updated = await _dbHelper.updateActivity(activity);
+    if (updated == 0) {
+      throw StateError('The draft no longer exists.');
+    }
     await loadAllActivities();
+  }
+
+  String? _normalizeNotes(String? notes) {
+    final trimmed = notes?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
+  Future<bool> deleteDraft(int id) async {
+    final deleted = await _dbHelper.deleteDraft(id);
+    await loadAllActivities();
+    return deleted > 0;
   }
 
   Future<SensorReading> readAccelerometer() =>

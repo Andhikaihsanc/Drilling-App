@@ -1,5 +1,6 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+
 import '../models/drilling_activity.dart';
 
 class DatabaseHelper {
@@ -22,8 +23,9 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
   }
 
@@ -42,9 +44,18 @@ class DatabaseHelper {
         image_path TEXT,
         status TEXT NOT NULL,
         sync_status TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        submitted_at TEXT,
+        notes TEXT
       )
     ''');
+  }
+
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE $tableName ADD COLUMN submitted_at TEXT');
+      await db.execute('ALTER TABLE $tableName ADD COLUMN notes TEXT');
+    }
   }
 
   Future<int> insertActivity(DrillingActivity activity) async {
@@ -77,10 +88,15 @@ class DatabaseHelper {
 
   Future<int> deleteActivity(int id) async {
     final db = await database;
-    return await db.delete(
+    return await db.delete(tableName, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> deleteDraft(int id) async {
+    final db = await database;
+    return db.delete(
       tableName,
-      where: 'id = ?',
-      whereArgs: [id],
+      where: 'id = ? AND sync_status = ?',
+      whereArgs: [id, 'draft'],
     );
   }
 

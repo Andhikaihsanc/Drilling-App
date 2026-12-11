@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/drilling_provider.dart';
 import 'drilling_activity_card.dart';
+import 'activity_empty_state.dart';
 import 'drilling_activity_preview.dart';
 
 class OnlineTabView extends StatelessWidget {
@@ -17,15 +19,7 @@ class OnlineTabView extends StatelessWidget {
 
         final items = provider.submittedActivities;
         if (items.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Belum ada aktivitas drilling yang disubmit.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
+          return const ActivityEmptyState(offline: false);
         }
 
         return RefreshIndicator(
@@ -35,16 +29,14 @@ class OnlineTabView extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                physics: const AlwaysScrollableScrollPhysics(),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final item = items[index];
                   return DrillingActivityCard(
                     activity: item,
                     onTap: () {
-                      showDrillingActivityPreview(
-                        context,
-                        activity: item,
-                      );
+                      showDrillingActivityPreview(context, activity: item);
                     },
                   );
                 },
