@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:test_app/models/drilling_activity.dart';
 import 'package:test_app/providers/drilling_provider.dart';
+import 'package:test_app/services/cache_service.dart';
 import 'package:test_app/services/sensor_service.dart';
 
 const String _transparentPngBase64 =
@@ -36,9 +37,14 @@ DrillingActivity buildActivity({
   String? imagePath,
   String status = 'Complete',
   String syncStatus = 'draft',
+  String? syncState,
   String createdAt = '2026-12-11T10:00:00.000',
   String? submittedAt,
   String? notes,
+  String? lastSyncAttempt,
+  String? syncError,
+  int retryCount = 0,
+  String? idempotencyKey,
 }) {
   return DrillingActivity(
     id: id,
@@ -53,9 +59,14 @@ DrillingActivity buildActivity({
     imagePath: imagePath,
     status: status,
     syncStatus: syncStatus,
+    syncState: syncState,
     createdAt: createdAt,
     submittedAt: submittedAt,
     notes: notes,
+    lastSyncAttempt: lastSyncAttempt,
+    syncError: syncError,
+    retryCount: retryCount,
+    idempotencyKey: idempotencyKey,
   );
 }
 
@@ -68,8 +79,14 @@ class FakeDrillingProvider extends DrillingProvider {
     this.gyroReading = const SensorReading(x: 4, y: 5, z: 6),
     this.imageToReturn,
     this.sensorError,
-  })  : drafts = drafts ?? <DrillingActivity>[],
-        submitted = submitted ?? <DrillingActivity>[];
+    super.cacheService,
+    this.cacheSummaryOverride,
+    this.cleanupResultOverride,
+    this.cacheReadyOverride,
+    this.syncResultOverride,
+    this.syncingOverride = false,
+  }) : drafts = drafts ?? <DrillingActivity>[],
+       submitted = submitted ?? <DrillingActivity>[];
 
   final List<DrillingActivity> drafts;
   final List<DrillingActivity> submitted;
@@ -78,11 +95,18 @@ class FakeDrillingProvider extends DrillingProvider {
   final SensorReading gyroReading;
   final File? imageToReturn;
   final Object? sensorError;
+  final CacheSummary? cacheSummaryOverride;
+  final CacheCleanupResult? cleanupResultOverride;
+  final bool? cacheReadyOverride;
+  final SyncBatchResult? syncResultOverride;
+  final bool syncingOverride;
 
   int loadCallCount = 0;
   int accelCallCount = 0;
   int gyroCallCount = 0;
   int imagePickCallCount = 0;
+  int clearUnusedCacheCallCount = 0;
+  int syncNowCallCount = 0;
   final List<Map<String, Object?>> savedActivities = <Map<String, Object?>>[];
   final List<Map<String, Object?>> updatedActivities = <Map<String, Object?>>[];
 
@@ -96,8 +120,35 @@ class FakeDrillingProvider extends DrillingProvider {
   bool get isLoading => loading;
 
   @override
+  CacheSummary get cacheSummary => cacheSummaryOverride ?? super.cacheSummary;
+
+  @override
+  bool get isCacheReady =>
+      cacheReadyOverride ??
+      (cacheSummaryOverride != null || super.isCacheReady);
+
+  @override
+  bool get isSyncing => syncingOverride || super.isSyncing;
+
+  @override
   Future<void> loadAllActivities() async {
     loadCallCount++;
+  }
+
+  @override
+  Future<CacheCleanupResult> clearUnusedCache() async {
+    clearUnusedCacheCallCount++;
+    final result = cleanupResultOverride;
+    if (result != null) return result;
+    return super.clearUnusedCache();
+  }
+
+  @override
+  Future<SyncBatchResult> syncNow() async {
+    syncNowCallCount++;
+    final result = syncResultOverride;
+    if (result != null) return result;
+    return super.syncNow();
   }
 
   @override

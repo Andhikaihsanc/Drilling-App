@@ -7,7 +7,9 @@ import 'drilling_activity_card.dart';
 import 'activity_empty_state.dart';
 
 class OfflineTabView extends StatelessWidget {
-  const OfflineTabView({super.key});
+  final ValueChanged<String>? onSaved;
+
+  const OfflineTabView({super.key, this.onSaved});
 
   @override
   Widget build(BuildContext context) {
@@ -17,9 +19,12 @@ class OfflineTabView extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final items = provider.draftActivities;
+        final items = provider.filteredDraftActivities;
         if (items.isEmpty) {
-          return const ActivityEmptyState(offline: true);
+          return ActivityEmptyState(
+            offline: true,
+            filtered: provider.hasActiveFilters,
+          );
         }
 
         return RefreshIndicator(
@@ -28,7 +33,7 @@ class OfflineTabView extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 88),
                 physics: const AlwaysScrollableScrollPhysics(),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
@@ -102,9 +107,12 @@ class OfflineTabView extends StatelessWidget {
                         ),
                       );
                       if (!context.mounted || result == null) return;
-                      DefaultTabController.maybeOf(
-                        context,
-                      )?.animateTo(result == 'submitted' ? 1 : 0);
+                      if (onSaved != null) {
+                        onSaved!(result);
+                        return;
+                      }
+                      DefaultTabController.maybeOf(context)
+                          ?.animateTo(result == 'submitted' ? 1 : 0);
                     },
                   );
                 },

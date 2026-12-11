@@ -12,7 +12,9 @@ Widget _wrap(Widget child) {
 
 void main() {
   group('DrillingActivityCard', () {
-    testWidgets('shows hole id, date, status and sensor values', (tester) async {
+    testWidgets('shows hole id, date, status and sensor values', (
+      tester,
+    ) async {
       final activity = buildActivity();
       await tester.pumpWidget(_wrap(DrillingActivityCard(activity: activity)));
 
@@ -29,8 +31,9 @@ void main() {
       expect(find.text('6.00'), findsOneWidget);
     });
 
-    testWidgets('falls back to placeholders for empty hole id and date',
-        (tester) async {
+    testWidgets('falls back to placeholders for empty hole id and date', (
+      tester,
+    ) async {
       final activity = buildActivity(holeId: '   ', date: '');
       await tester.pumpWidget(_wrap(DrillingActivityCard(activity: activity)));
 
@@ -50,6 +53,19 @@ void main() {
       await tester.pumpWidget(_wrap(DrillingActivityCard(activity: activity)));
 
       expect(find.text('—'), findsNWidgets(6));
+    });
+
+    testWidgets('shows synchronization state for submitted activity', (
+      tester,
+    ) async {
+      final activity = buildActivity(
+        syncStatus: 'submitted',
+        syncState: 'failed',
+        syncError: 'Simulated timeout',
+      );
+      await tester.pumpWidget(_wrap(DrillingActivityCard(activity: activity)));
+
+      expect(find.text('Sync failed'), findsOneWidget);
     });
 
     testWidgets('invokes onTap callback', (tester) async {

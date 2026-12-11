@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:test_app/app_theme.dart';
 import 'package:test_app/models/drilling_activity.dart';
 import 'package:test_app/providers/drilling_provider.dart';
 import 'package:test_app/screens/drilling_form_screen.dart';
 
 import '../helpers/test_helpers.dart';
 
-Widget _host(FakeDrillingProvider provider, {DrillingActivity? initial}) {
+Widget _host(
+  FakeDrillingProvider provider, {
+  DrillingActivity? initial,
+  ThemeData? theme,
+}) {
   return ChangeNotifierProvider<DrillingProvider>.value(
     value: provider,
     child: MaterialApp(
+      theme: theme,
       home: Builder(
         builder: (context) {
           return Scaffold(
@@ -20,9 +26,8 @@ Widget _host(FakeDrillingProvider provider, {DrillingActivity? initial}) {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (_) => DrillingFormScreen(
-                        initialActivity: initial,
-                      ),
+                      builder: (_) =>
+                          DrillingFormScreen(initialActivity: initial),
                     ),
                   );
                 },
@@ -40,6 +45,7 @@ Future<void> _openForm(
   WidgetTester tester,
   FakeDrillingProvider provider, {
   DrillingActivity? initial,
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1.0;
@@ -48,7 +54,7 @@ Future<void> _openForm(
     tester.view.resetDevicePixelRatio();
   });
 
-  await tester.pumpWidget(_host(provider, initial: initial));
+  await tester.pumpWidget(_host(provider, initial: initial, theme: theme));
   await tester.tap(find.text('launch'));
   await tester.pumpAndSettle();
 }
@@ -75,28 +81,68 @@ void main() {
       expect(find.text('Add Activity'), findsOneWidget);
       expect(find.text('Save as Draft'), findsOneWidget);
       expect(find.text('Capture'), findsNWidgets(2));
-      
+
       expect(find.text('Add photo'), findsOneWidget);
       expect(find.text('Select status'), findsOneWidget);
     });
 
-    testWidgets('submit with empty form shows validation errors and no dialog',
-        (tester) async {
+    testWidgets('status hint is readable in dark mode', (tester) async {
+      await _openForm(tester, FakeDrillingProvider(), theme: AppTheme.dark);
+
+      final hint = tester.widget<Text>(find.text('Select status'));
+      expect(hint.style?.color, AppTheme.dark.colorScheme.onSurfaceVariant);
+    });
+
+    testWidgets(
+      'submit with empty form shows validation errors and no dialog',
+      (tester) async {
+        final provider = FakeDrillingProvider();
+        await _openForm(tester, provider);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Submit activity'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Date is required'), findsOneWidget);
+        expect(find.text('Hole ID is required'), findsOneWidget);
+        expect(find.text('Status is required'), findsOneWidget);
+        expect(find.text('Submit Activity'), findsNothing);
+        expect(provider.savedActivities, isEmpty);
+      },
+    );
+
+    testWidgets('save draft without hole ID shows error and saves nothing', (
+      tester,
+    ) async {
       final provider = FakeDrillingProvider();
       await _openForm(tester, provider);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Submit activity'));
+      await tester.tap(find.widgetWithText(TextButton, 'Save as Draft'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Date is required'), findsOneWidget);
       expect(find.text('Hole ID is required'), findsOneWidget);
-      expect(find.text('Status is required'), findsOneWidget);
-      expect(find.text('Submit Activity'), findsNothing);
+      expect(find.text('Hole ID is required to save a draft.'), findsOneWidget);
+      expect(find.text('Add Activity'), findsOneWidget);
       expect(provider.savedActivities, isEmpty);
     });
 
-    testWidgets('sensor failure shows snackbar and resets loading',
-        (tester) async {
+    testWidgets('save draft with only a hole ID succeeds', (tester) async {
+      final provider = FakeDrillingProvider();
+      await _openForm(tester, provider);
+
+      await tester.enterText(find.byType(TextFormField).at(1), 'DH-DRAFT');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'Save as Draft'));
+      await tester.pumpAndSettle();
+
+      expect(provider.savedActivities, hasLength(1));
+      expect(provider.savedActivities.single['holeId'], 'DH-DRAFT');
+      expect(provider.savedActivities.single['syncStatus'], 'draft');
+      expect(find.text('launch'), findsOneWidget);
+    });
+
+    testWidgets('sensor failure shows snackbar and resets loading', (
+      tester,
+    ) async {
       final provider = FakeDrillingProvider(sensorError: 'boom');
       await _openForm(tester, provider);
 
@@ -111,8 +157,9 @@ void main() {
       expect(provider.accelCallCount, 1);
     });
 
-    testWidgets('valid submission asks for confirmation then saves',
-        (tester) async {
+    testWidgets('valid submission asks for confirmation then saves', (
+      tester,
+    ) async {
       final image = createTempImageFile();
       final provider = FakeDrillingProvider(imageToReturn: image);
       await _openForm(tester, provider);
@@ -159,8 +206,9 @@ void main() {
       expect(find.text('launch'), findsOneWidget);
     });
 
-    testWidgets('cancelling confirmation keeps form and saves nothing',
-        (tester) async {
+    testWidgets('cancelling confirmation keeps form and saves nothing', (
+      tester,
+    ) async {
       final image = createTempImageFile();
       final provider = FakeDrillingProvider(imageToReturn: image);
       await _openForm(tester, provider);
@@ -212,8 +260,8 @@ void main() {
       expect(find.text('Edit Draft'), findsOneWidget);
 
       TextButton saveButton() => tester.widget<TextButton>(
-            find.widgetWithText(TextButton, 'Save as Draft'),
-          );
+        find.widgetWithText(TextButton, 'Save as Draft'),
+      );
 
       expect(saveButton().onPressed, isNull);
 
@@ -226,8 +274,9 @@ void main() {
       expect(saveButton().onPressed, isNull);
     });
 
-    testWidgets('save as draft persists edits with draft sync status',
-        (tester) async {
+    testWidgets('save as draft persists edits with draft sync status', (
+      tester,
+    ) async {
       final image = createTempImageFile();
       final draft = buildActivity(
         id: 9,
@@ -249,8 +298,9 @@ void main() {
       expect(find.text('launch'), findsOneWidget);
     });
 
-    testWidgets('submit edit confirms then updates as submitted',
-        (tester) async {
+    testWidgets('submit edit confirms then updates as submitted', (
+      tester,
+    ) async {
       final image = createTempImageFile();
       final draft = buildActivity(
         id: 9,
@@ -267,7 +317,10 @@ void main() {
       expect(find.text('Submit Activity'), findsOneWidget);
 
       await tester.tap(
-        find.descendant(of: find.byType(AlertDialog), matching: find.text('Cancel')),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Cancel'),
+        ),
       );
       await tester.pumpAndSettle();
       expect(provider.updatedActivities, isEmpty);

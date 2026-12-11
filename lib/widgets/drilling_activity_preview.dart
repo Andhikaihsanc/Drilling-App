@@ -48,6 +48,7 @@ class _DrillingActivityPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final isComplete = activity.status == 'Complete';
     final displayHoleId = activity.holeId.trim().isEmpty
         ? '(No Hole ID)'
@@ -129,9 +130,9 @@ class _DrillingActivityPreview extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.border),
+                  border: Border.all(color: colorScheme.outline),
                 ),
                 child: Column(
                   children: [
@@ -180,19 +181,19 @@ class _DrillingActivityPreview extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.border),
+                    border: Border.all(color: colorScheme.outline),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(
                             Icons.notes_outlined,
                             size: 16,
-                            color: AppTheme.primary,
+                            color: colorScheme.primary,
                           ),
                           SizedBox(width: 6),
                           Text(
@@ -200,6 +201,7 @@ class _DrillingActivityPreview extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -207,9 +209,9 @@ class _DrillingActivityPreview extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         activity.notes!.trim(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppTheme.ink,
+                          color: colorScheme.onSurface,
                         ),
                       ),
                     ],
@@ -220,9 +222,9 @@ class _DrillingActivityPreview extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.border),
+                  border: Border.all(color: colorScheme.outline),
                 ),
                 child: Column(
                   children: [
@@ -284,15 +286,16 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Icon(icon, size: 15, color: AppTheme.muted),
+        Icon(icon, size: 15, color: colorScheme.onSurfaceVariant),
         const SizedBox(width: 8),
         SizedBox(
           width: 68,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
           ),
         ),
         Expanded(
@@ -302,7 +305,7 @@ class _InfoRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: valueColor,
+              color: valueColor ?? colorScheme.onSurface,
             ),
           ),
         ),
@@ -328,18 +331,20 @@ class _SensorDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(icon, size: 16, color: AppTheme.primary),
+            Icon(icon, size: 16, color: colorScheme.primary),
             const SizedBox(width: 6),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
               ),
             ),
           ],

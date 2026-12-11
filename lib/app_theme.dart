@@ -100,4 +100,106 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  static ThemeData get dark {
+    const darkBackground = Color(0xFF0D171D);
+    const darkSurface = Color(0xFF17242B);
+    const darkSurfaceVariant = Color(0xFF22343D);
+    const darkOutline = Color(0xFF5A7480);
+    const darkPrimary = Color(0xFF91D5F0);
+    const darkOnSurface = Color(0xFFE7EEF2);
+    const darkOnSurfaceVariant = Color(0xFFB8C9D1);
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: primary,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: darkPrimary,
+          onPrimary: const Color(0xFF003548),
+          surface: darkSurface,
+          onSurface: darkOnSurface,
+          onSurfaceVariant: darkOnSurfaceVariant,
+          outline: darkOutline,
+          secondaryContainer: const Color(0xFF285B6E),
+          onSecondaryContainer: const Color(0xFFD5ECF7),
+        );
+    final darkTextTheme = light.textTheme.apply(
+      bodyColor: darkOnSurface,
+      displayColor: darkOnSurface,
+    );
+    return light.copyWith(
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      textTheme: darkTextTheme,
+      primaryTextTheme: darkTextTheme,
+      scaffoldBackgroundColor: darkBackground,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: darkSurface,
+        foregroundColor: darkOnSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: darkOnSurface,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: darkSurface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: darkOutline),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: darkSurfaceVariant,
+        disabledColor: darkSurfaceVariant.withValues(alpha: .45),
+        selectedColor: scheme.secondaryContainer,
+        secondarySelectedColor: scheme.secondaryContainer,
+        labelStyle: const TextStyle(color: darkOnSurface),
+        secondaryLabelStyle: const TextStyle(color: Color(0xFFD5ECF7)),
+        side: BorderSide(color: darkOutline),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? scheme.onSecondaryContainer
+                : scheme.onSurface;
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? scheme.secondaryContainer
+                : darkSurfaceVariant;
+          }),
+          side: WidgetStatePropertyAll(BorderSide(color: darkOutline)),
+        ),
+      ),
+      inputDecorationTheme: light.inputDecorationTheme.copyWith(
+        fillColor: darkSurfaceVariant,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: darkOutline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: darkOutline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: darkPrimary, width: 1.5),
+        ),
+        prefixIconColor: darkOnSurfaceVariant,
+        labelStyle: const TextStyle(color: darkOnSurfaceVariant),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: darkSurface,
+        showDragHandle: true,
+      ),
+    );
+  }
 }

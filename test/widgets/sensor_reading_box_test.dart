@@ -12,6 +12,8 @@ SensorReadingBox _box({
   double? z = 3,
   bool isLoading = false,
   VoidCallback? onCapture,
+  int sampleCount = 0,
+  double? stdDev,
 }) {
   return SensorReadingBox(
     title: 'Accelerometer',
@@ -22,6 +24,8 @@ SensorReadingBox _box({
     z: z,
     isLoading: isLoading,
     onCapture: onCapture ?? () {},
+    sampleCount: sampleCount,
+    stdDev: stdDev,
   );
 }
 
@@ -39,6 +43,28 @@ void main() {
       await tester.pumpWidget(_wrap(_box(x: null, y: null, z: null)));
 
       expect(find.text('—'), findsNWidgets(3));
+    });
+
+    testWidgets('shows averaged sample count and stability', (tester) async {
+      await tester.pumpWidget(
+        _wrap(_box(sampleCount: 8, stdDev: 0.02)),
+      );
+
+      expect(
+        find.text('Averaged from 8 samples · Stable'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('flags unstable averaged readings', (tester) async {
+      await tester.pumpWidget(
+        _wrap(_box(sampleCount: 8, stdDev: 0.9)),
+      );
+
+      expect(
+        find.text('Averaged from 8 samples · Slight movement'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('invokes onCapture when tapped', (tester) async {

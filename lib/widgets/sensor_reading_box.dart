@@ -9,6 +9,8 @@ class SensorReadingBox extends StatelessWidget {
   final double? x, y, z;
   final bool isLoading;
   final VoidCallback onCapture;
+  final int sampleCount;
+  final double? stdDev;
   const SensorReadingBox({
     super.key,
     required this.title,
@@ -19,10 +21,21 @@ class SensorReadingBox extends StatelessWidget {
     required this.z,
     required this.isLoading,
     required this.onCapture,
+    this.sampleCount = 0,
+    this.stdDev,
   });
+
+  String get _stabilityLabel {
+    if (stdDev == null) return '';
+    final threshold = title == 'Accelerometer' ? 0.15 : 0.05;
+    return stdDev! <= threshold ? 'Stable' : 'Slight movement';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final captured = x != null && y != null && z != null;
+    final stable = _stabilityLabel == 'Stable';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -38,7 +51,7 @@ class SensorReadingBox extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 20, color: AppTheme.primary),
+                    Icon(icon, size: 20, color: colorScheme.primary),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -80,15 +93,17 @@ class SensorReadingBox extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               isLoading
-                  ? 'Reading sensor…'
+                  ? 'Sampling sensor…'
                   : captured
-                  ? 'Reading captured'
+                  ? sampleCount > 0
+                        ? 'Averaged from $sampleCount samples · $_stabilityLabel'
+                        : 'Saved reading'
                   : 'Not captured yet',
               style: TextStyle(
                 fontSize: 12,
                 color: captured && !isLoading
-                    ? AppTheme.success
-                    : AppTheme.muted,
+                    ? (stable ? AppTheme.success : AppTheme.warning)
+                    : colorScheme.onSurfaceVariant,
               ),
             ),
           ],

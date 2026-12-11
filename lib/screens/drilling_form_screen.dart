@@ -6,8 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/drilling_activity.dart';
-import '../app_theme.dart';
 import '../providers/drilling_provider.dart';
+import '../services/media_service.dart';
 import '../widgets/full_screen_image_viewer.dart';
 import '../widgets/sensor_reading_box.dart';
 
@@ -28,6 +28,10 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
 
   double? _accelX, _accelY, _accelZ;
   double? _gyroX, _gyroY, _gyroZ;
+  int _accelSampleCount = 0;
+  int _gyroSampleCount = 0;
+  double? _accelStdDev;
+  double? _gyroStdDev;
   File? _imageFile;
   int? _imageSizeBytes;
   String? _initialImagePath;
@@ -145,6 +149,8 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
         _accelX = reading.x;
         _accelY = reading.y;
         _accelZ = reading.z;
+        _accelSampleCount = reading.sampleCount;
+        _accelStdDev = reading.stdDev;
       });
     } catch (e) {
       if (!mounted) return;
@@ -163,6 +169,8 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
         _gyroX = reading.x;
         _gyroY = reading.y;
         _gyroZ = reading.z;
+        _gyroSampleCount = reading.sampleCount;
+        _gyroStdDev = reading.stdDev;
       });
     } catch (e) {
       if (!mounted) return;
@@ -223,16 +231,25 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
       if (!mounted) return;
 
       if (file == null) {
-        _showSnackBar('No image selected or failed to compress below 100 KB.');
+        _showSnackBar('No image selected.');
         return;
       }
 
       final size = await file.length();
       if (!mounted) return;
+      if (size <= 0 || size >= MediaService.maxFileSizeBytes) {
+        _showSnackBar(
+          'The image must be smaller than 100 KB. Please try another photo.',
+        );
+        return;
+      }
       setState(() {
         _imageFile = file;
         _imageSizeBytes = size;
       });
+    } on MediaValidationException catch (e) {
+      if (!mounted) return;
+      _showSnackBar(e.message);
     } catch (e) {
       if (!mounted) return;
       _showSnackBar('Failed to capture image: $e');
@@ -311,6 +328,14 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
     if (isSubmit && !_validateAllRequiredForSubmit()) {
       return;
     }
+    if (!isSubmit) {
+      setState(() => _requireSubmitValidation = false);
+      final draftValid = _formKey.currentState!.validate();
+      if (!draftValid) {
+        _showSnackBar('Hole ID is required to save a draft.');
+        return;
+      }
+    }
 
     setState(() => _isSaving = true);
     try {
@@ -384,6 +409,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final sizeInKb = _imageSizeBytes != null
         ? (_imageSizeBytes! / 1024).toStringAsFixed(1)
         : null;
@@ -407,7 +433,7 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
         ],
       ),
       bottomNavigationBar: Material(
-        color: Colors.white,
+        color: colorScheme.surface,
         child: SafeArea(
           top: false,
           child: Padding(
@@ -494,7 +520,6 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                         prefixIcon: Icon(Icons.tag),
                       ),
                       validator: (value) {
-                        if (!_requireSubmitValidation) return null;
                         if (value == null || value.trim().isEmpty) {
                           return 'Hole ID is required';
                         }
@@ -515,6 +540,8 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                       z: _accelZ,
                       isLoading: _isReadingAccel,
                       onCapture: _captureAccelerometer,
+                      sampleCount: _accelSampleCount,
+                      stdDev: _accelStdDev,
                     ),
                     const SizedBox(height: 16),
                     SensorReadingBox(
@@ -526,6 +553,8 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                       z: _gyroZ,
                       isLoading: _isReadingGyro,
                       onCapture: _captureGyroscope,
+                      sampleCount: _gyroSampleCount,
+                      stdDev: _gyroStdDev,
                     ),
                     const SizedBox(height: 16),
                     const _SectionHeading(
@@ -536,9 +565,9 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: colorScheme.surface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.border),
+                        border: Border.all(color: colorScheme.outline),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -548,10 +577,10 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             'Camera or gallery · Under 100 KB',
                             style: TextStyle(
-                              color: AppTheme.muted,
+                              color: colorScheme.onSurfaceVariant,
                               fontSize: 12,
                             ),
                           ),
@@ -629,19 +658,30 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: _selectedStatus,
                       isExpanded: true,
-                      hint: const Text('Select status'),
+                      dropdownColor: colorScheme.surface,
+                      style: TextStyle(color: colorScheme.onSurface),
+                      hint: Text(
+                        'Select status',
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Status',
                         prefixIcon: Icon(Icons.check_circle_outline),
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'Complete',
-                          child: Text('Complete'),
+                          child: Text(
+                            'Complete',
+                            style: TextStyle(color: colorScheme.onSurface),
+                          ),
                         ),
                         DropdownMenuItem(
                           value: 'Not Complete',
-                          child: Text('Not Complete'),
+                          child: Text(
+                            'Not Complete',
+                            style: TextStyle(color: colorScheme.onSurface),
+                          ),
                         ),
                       ],
                       validator: (value) {
@@ -670,22 +710,21 @@ class _DrillingFormScreenState extends State<DrillingFormScreen> {
                         ),
                       ),
                     ),
-                    if (_isEditingDraft &&
-                        widget.initialActivity != null) ...[
+                    if (_isEditingDraft && widget.initialActivity != null) ...[
                       const SizedBox(height: 12),
                       Text(
                         'Created: ${_formatTimestamp(widget.initialActivity!.createdAt)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.muted,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                       if (widget.initialActivity!.submittedAt != null)
                         Text(
                           'Submitted: ${_formatTimestamp(widget.initialActivity!.submittedAt!)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppTheme.muted,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                     ],
@@ -705,22 +744,25 @@ class _SectionHeading extends StatelessWidget {
   final String title, subtitle;
   const _SectionHeading({required this.title, required this.subtitle});
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8, bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: const TextStyle(color: AppTheme.muted, fontSize: 12),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 }

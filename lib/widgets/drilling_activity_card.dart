@@ -5,6 +5,19 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../models/drilling_activity.dart';
 
+String _syncStateLabel(String state) {
+  switch (state) {
+    case 'pending_sync':
+      return 'Pending sync';
+    case 'synced':
+      return 'Synced';
+    case 'failed':
+      return 'Sync failed';
+    default:
+      return state;
+  }
+}
+
 class DrillingActivityCard extends StatelessWidget {
   final DrillingActivity activity;
   final VoidCallback? onTap;
@@ -19,6 +32,7 @@ class DrillingActivityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final draft = activity.syncStatus == 'draft';
     final complete = activity.status == 'Complete';
     final statusColor = complete ? AppTheme.success : AppTheme.warning;
@@ -31,12 +45,12 @@ class DrillingActivityCard extends StatelessWidget {
         ? 'No date selected'
         : activity.date;
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -53,11 +67,11 @@ class DrillingActivityCard extends StatelessWidget {
                           final identity = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'HOLE ID',
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: AppTheme.muted,
+                                  color: colorScheme.onSurfaceVariant,
                                   letterSpacing: .5,
                                 ),
                               ),
@@ -65,10 +79,10 @@ class DrillingActivityCard extends StatelessWidget {
                                 holeId,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: AppTheme.ink,
+                                  color: colorScheme.onSurface,
                                 ),
                               ),
                             ],
@@ -114,15 +128,34 @@ class DrillingActivityCard extends StatelessWidget {
                           );
                         },
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         date,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppTheme.muted,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 7),
+                      if (!draft && activity.syncState != 'not_applicable')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _syncStateLabel(activity.syncState),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: activity.syncState == 'failed'
+                                    ? colorScheme.error
+                                    : activity.syncState == 'synced'
+                                    ? AppTheme.success
+                                    : colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 5),
                       const Divider(height: 1),
                       const SizedBox(height: 5),
                       _SensorTable(activity: activity),
@@ -171,7 +204,7 @@ class DrillingActivityCard extends StatelessWidget {
                   );
                 },
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               const Divider(height: 1),
               Wrap(
                 alignment: draft && onDelete != null
@@ -194,7 +227,7 @@ class DrillingActivityCard extends StatelessWidget {
                               Icon(
                                 Icons.delete_outline,
                                 size: 18,
-                                color: Theme.of(context).colorScheme.error,
+                                color: colorScheme.error,
                               ),
                               const SizedBox(width: 4),
                               Flexible(
@@ -204,7 +237,7 @@ class DrillingActivityCard extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Theme.of(context).colorScheme.error,
+                                    color: colorScheme.error,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -227,18 +260,18 @@ class DrillingActivityCard extends StatelessWidget {
                               draft ? 'Continue editing' : 'View details',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.primary,
+                                color: colorScheme.primary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                           const SizedBox(width: 2),
-                          const Icon(
+                          Icon(
                             Icons.chevron_right,
                             size: 18,
-                            color: AppTheme.primary,
+                            color: colorScheme.primary,
                           ),
                         ],
                       ),
@@ -258,51 +291,63 @@ class _SensorTable extends StatelessWidget {
   final DrillingActivity activity;
   const _SensorTable({required this.activity});
 
-  Widget _value(double? value) => Padding(
+  Widget _value(BuildContext context, double? value) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
     child: FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
         value?.toStringAsFixed(2) ?? '—',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
-          color: AppTheme.ink,
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.w600,
         ),
       ),
     ),
   );
 
-  Widget _label(String name, String unit, String fullName) => Semantics(
-    label: '$fullName, $unit',
-    excludeSemantics: true,
-    child: Tooltip(
-      message: '$fullName ($unit)',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+  Widget _label(
+    BuildContext context,
+    String name,
+    String unit,
+    String fullName,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '$fullName, $unit',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: '$fullName ($unit)',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
               ),
-            ),
-            Text(
-              unit,
-              style: const TextStyle(fontSize: 9, color: AppTheme.muted),
-            ),
-          ],
+              Text(
+                unit,
+                style: TextStyle(
+                  fontSize: 9,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Table(
       columnWidths: const {
         0: FlexColumnWidth(1.45),
@@ -314,33 +359,39 @@ class _SensorTable extends StatelessWidget {
       children: [
         TableRow(
           children: [
-            const Text(
+            Text(
               'Sensor',
-              style: TextStyle(fontSize: 10, color: AppTheme.muted),
+              style: TextStyle(
+                fontSize: 10,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             for (final axis in ['X', 'Y', 'Z'])
               Center(
                 child: Text(
                   axis,
-                  style: const TextStyle(fontSize: 10, color: AppTheme.muted),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],
         ),
         TableRow(
           children: [
-            _label('Accel.', 'm/s²', 'Accelerometer'),
-            _value(activity.accelX),
-            _value(activity.accelY),
-            _value(activity.accelZ),
+            _label(context, 'Accel.', 'm/s²', 'Accelerometer'),
+            _value(context, activity.accelX),
+            _value(context, activity.accelY),
+            _value(context, activity.accelZ),
           ],
         ),
         TableRow(
           children: [
-            _label('Gyro.', 'rad/s', 'Gyroscope'),
-            _value(activity.gyroX),
-            _value(activity.gyroY),
-            _value(activity.gyroZ),
+            _label(context, 'Gyro.', 'rad/s', 'Gyroscope'),
+            _value(context, activity.gyroX),
+            _value(context, activity.gyroY),
+            _value(context, activity.gyroZ),
           ],
         ),
       ],
@@ -351,8 +402,13 @@ class _SensorTable extends StatelessWidget {
 class _Placeholder extends StatelessWidget {
   const _Placeholder();
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-    color: AppTheme.tint,
-    child: Center(child: Icon(Icons.image_outlined, color: AppTheme.muted)),
+  Widget build(BuildContext context) => ColoredBox(
+    color: Theme.of(context).colorScheme.secondaryContainer,
+    child: Center(
+      child: Icon(
+        Icons.image_outlined,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
   );
 }

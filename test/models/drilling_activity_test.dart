@@ -65,12 +65,45 @@ void main() {
       expect(restored.imagePath, isNull);
     });
 
+    test('roundtrips sync metadata and applies legacy defaults', () {
+      final activity = DrillingActivity(
+        date: '03 March 2027',
+        holeId: 'HD-SYNC',
+        status: 'Complete',
+        syncStatus: 'submitted',
+        syncState: 'failed',
+        lastSyncAttempt: '2027-03-03T10:00:00.000Z',
+        syncError: 'Simulated timeout',
+        retryCount: 3,
+        idempotencyKey: 'activity-123',
+        createdAt: '2027-03-03T09:00:00.000Z',
+      );
+
+      final restored = DrillingActivity.fromMap(activity.toMap());
+
+      expect(restored.syncState, 'failed');
+      expect(restored.lastSyncAttempt, activity.lastSyncAttempt);
+      expect(restored.syncError, activity.syncError);
+      expect(restored.retryCount, 3);
+      expect(restored.idempotencyKey, 'activity-123');
+
+      final legacySubmittedMap = activity.toMap()
+        ..remove('sync_state')
+        ..remove('retry_count');
+      legacySubmittedMap['sync_status'] = 'submitted';
+      final legacyDraftMap = Map<String, dynamic>.from(legacySubmittedMap)
+        ..['sync_status'] = 'draft';
+      final legacySubmitted = DrillingActivity.fromMap(legacySubmittedMap);
+      final legacyDraft = DrillingActivity.fromMap(legacyDraftMap);
+
+      expect(legacySubmitted.syncState, 'synced');
+      expect(legacyDraft.syncState, 'not_applicable');
+      expect(legacySubmitted.retryCount, 0);
+    });
+
     test('copyWith replaces provided values only', () {
       final original = buildActivity();
-      final updated = original.copyWith(
-        holeId: 'HD-2',
-        status: 'Not Complete',
-      );
+      final updated = original.copyWith(holeId: 'HD-2', status: 'Not Complete');
 
       expect(updated.holeId, 'HD-2');
       expect(updated.status, 'Not Complete');
@@ -83,9 +116,8 @@ void main() {
       for (var i = 0; i < 1000; i++) {
         String text() =>
             List.generate(random.nextInt(12), (index) => 'x$index').join();
-        double? number() => random.nextBool()
-            ? (random.nextDouble() * 2000 - 1000)
-            : null;
+        double? number() =>
+            random.nextBool() ? (random.nextDouble() * 2000 - 1000) : null;
 
         final activity = DrillingActivity(
           id: random.nextBool() ? random.nextInt(100000) : null,

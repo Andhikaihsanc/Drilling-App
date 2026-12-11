@@ -7,6 +7,8 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
 
+  DatabaseHelper();
+
   DatabaseHelper._init();
 
   static const String tableName = 'drilling_activities';
@@ -23,7 +25,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -46,15 +48,48 @@ class DatabaseHelper {
         sync_status TEXT NOT NULL,
         created_at TEXT NOT NULL,
         submitted_at TEXT,
-        notes TEXT
+        notes TEXT,
+        sync_state TEXT NOT NULL DEFAULT 'not_applicable',
+        last_sync_attempt TEXT,
+        sync_error TEXT,
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        idempotency_key TEXT
       )
     ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_drilling_idempotency_key '
+      'ON $tableName (idempotency_key) WHERE idempotency_key IS NOT NULL',
+    );
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE $tableName ADD COLUMN submitted_at TEXT');
       await db.execute('ALTER TABLE $tableName ADD COLUMN notes TEXT');
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+        "ALTER TABLE $tableName ADD COLUMN sync_state TEXT "
+        "NOT NULL DEFAULT 'not_applicable'",
+      );
+      await db.execute(
+        'ALTER TABLE $tableName ADD COLUMN last_sync_attempt TEXT',
+      );
+      await db.execute('ALTER TABLE $tableName ADD COLUMN sync_error TEXT');
+      await db.execute(
+        'ALTER TABLE $tableName ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE $tableName ADD COLUMN idempotency_key TEXT',
+      );
+      await db.execute(
+        "UPDATE $tableName SET sync_state = 'synced' "
+        "WHERE sync_status = 'submitted'",
+      );
+      await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_drilling_idempotency_key '
+        'ON $tableName (idempotency_key) WHERE idempotency_key IS NOT NULL',
+      );
     }
   }
 
@@ -84,6 +119,27 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [activity.id],
     );
+  }
+
+  Future<int> updateSyncMetadata({
+    required int id,
+    required String syncState,
+    required String? lastSyncAttempt,
+    required String? syncError,
+    required int retryCount,
+    String? idempotencyKey,
+  }) async {
+    final db = await database;
+    final values = <String, Object?>{
+      'sync_state': syncState,
+      'last_sync_attempt': lastSyncAttempt,
+      'sync_error': syncError,
+      'retry_count': retryCount,
+    };
+    if (idempotencyKey != null) {
+      values['idempotency_key'] = idempotencyKey;
+    }
+    return db.update(tableName, values, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> deleteActivity(int id) async {

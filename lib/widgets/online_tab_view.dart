@@ -17,9 +17,12 @@ class OnlineTabView extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final items = provider.submittedActivities;
+        final items = provider.filteredSubmittedActivities;
         if (items.isEmpty) {
-          return const ActivityEmptyState(offline: false);
+          return ActivityEmptyState(
+            offline: false,
+            filtered: provider.hasActiveFilters,
+          );
         }
 
         return RefreshIndicator(
@@ -28,7 +31,7 @@ class OnlineTabView extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 88),
                 physics: const AlwaysScrollableScrollPhysics(),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
