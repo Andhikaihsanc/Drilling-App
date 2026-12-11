@@ -37,6 +37,8 @@ DrillingActivity buildActivity({
   String status = 'Complete',
   String syncStatus = 'draft',
   String createdAt = '2026-12-11T10:00:00.000',
+  String? submittedAt,
+  String? notes,
 }) {
   return DrillingActivity(
     id: id,
@@ -52,6 +54,8 @@ DrillingActivity buildActivity({
     status: status,
     syncStatus: syncStatus,
     createdAt: createdAt,
+    submittedAt: submittedAt,
+    notes: notes,
   );
 }
 

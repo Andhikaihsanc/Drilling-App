@@ -40,9 +40,11 @@ class SensorReadingBox extends StatelessWidget {
                   children: [
                     Icon(icon, size: 20, color: AppTheme.primary),
                     const SizedBox(width: 8),
-                    Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    Flexible(
+                      child: Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ],
                 ),
